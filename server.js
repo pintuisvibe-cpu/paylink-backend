@@ -34,7 +34,7 @@ async function findByKey(key) {
 
 // Health Check
 app.get(['/', '/health'], (req, res) => {
-    res.json({ ok: true, status: "PayLink Node.js Engine Active" });
+    res.json({ ok: true, status: "PayLink Node.js Engine Active (Secure)" });
 });
 
 // 1. /go Link
@@ -162,10 +162,11 @@ app.all('/checkout/:id/live_check', async (req, res) => {
     res.json({ status: "pending", message: "SMS মেলানো হচ্ছে..." });
 });
 
-// 4. App Webhook (SMS Reader App)
+// 4. Secure App Webhook (SMS Reader App with Device Binding)
 app.post('/v1/webhook_sms', async (req, res) => {
     const body = req.body || {};
     const apiKeyInput = body.api_key || "";
+    const deviceIdInput = body.device_id || "";
     const message = body.message || "";
     const sender = body.sender || "";
     const smsId = body.sms_id || "";
@@ -174,6 +175,14 @@ app.post('/v1/webhook_sms', async (req, res) => {
     if (!user) return res.status(403).json({ ok: false, error: "Invalid API Key!" });
 
     if (!message) return res.status(400).json({ ok: false, error: "Empty message body" });
+
+    // 🛡️ সিকিউরিটি: ডিভাইস আইডি বাইন্ডিং চেক
+    const registeredDeviceId = user.deviceId || "";
+    if (registeredDeviceId === "") {
+        await fbRequest(`/users/${user.id}/deviceId`, "PUT", deviceIdInput);
+    } else if (registeredDeviceId !== deviceIdInput) {
+        return res.status(403).json({ ok: false, error: "Security Alert: Unauthorized Device ID!" });
+    }
 
     // Amount parse
     let amt = 0;
@@ -196,7 +205,7 @@ app.post('/v1/webhook_sms', async (req, res) => {
         amount: amt,
         trxId: trxId,
         raw_message: message,
-        device_id: body.device_id || "",
+        device_id: deviceIdInput,
         mode: body.mode || "unknown",
         timestamp: body.timestamp || Date.now(),
         isUsed: false
@@ -243,5 +252,5 @@ function cryptoHash(str) {
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-    console.log(`PayLink Node.js server running on port ${PORT}`);
+    console.log(`PayLink Node.js secure server running on port ${PORT}`);
 });
