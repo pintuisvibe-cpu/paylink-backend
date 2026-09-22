@@ -1,0 +1,13 @@
+{
+  "name": "paylink-backend",
+  "version": "1.0.0",
+  "description": "PayLink Node.js Backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "axios": "^1.6.0",
+    "express": "^4.18.2"
+  }
+}
