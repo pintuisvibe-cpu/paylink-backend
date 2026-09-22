@@ -177,4 +177,71 @@ app.post('/v1/webhook_sms', async (req, res) => {
 
     // Amount parse
     let amt = 0;
-    const amtMatch = message.match(/
+    const amtMatch = message.match(/(?:Tk|টাকা|amount)[\s.:]*([0-9]+(?:\.[0-9]{1,2})?)/ui);
+    if (amtMatch) amt = parseFloat(amtMatch[1]);
+
+    // TrxID parse
+    let trxId = "";
+    const trxMatch = message.match(/(?:TrxID|TxnID|Trx ID|Trx ID)[\s.:]*([A-Z0-9]{8,12})/ui);
+    if (trxMatch) trxId = trxMatch[1].toUpperCase();
+    else trxId = "SMS_" + Math.random().toString(36).substring(2, 10);
+
+    const cleanSender = sender.replace(/[^0-9]/g, "").slice(-11) || sender;
+    const userId = user.id;
+    const txnId = `txn_${smsId ? cryptoHash(smsId) : Date.now()}`;
+
+    const txnData = {
+        id: txnId,
+        sender: cleanSender,
+        amount: amt,
+        trxId: trxId,
+        raw_message: message,
+        device_id: body.device_id || "",
+        mode: body.mode || "unknown",
+        timestamp: body.timestamp || Date.now(),
+        isUsed: false
+    };
+
+    await fbRequest(`/txns/${userId}/${txnId}`, "PUT", txnData);
+    res.json({ ok: true, message: "SMS successfully stored to Firebase" });
+});
+
+// 5. Payment History API
+app.get('/v1/history', async (req, res) => {
+    const apiKey = req.headers['x-api-key'] || req.query.key || '';
+    const user = await findByKey(apiKey);
+    if (!user) return res.status(401).json({ ok: false, error: "Invalid API key" });
+
+    const allPay = await fbRequest('/payments') || {};
+    const merchantPays = [];
+
+    for (const [pid, pay] of Object.entries(allPay)) {
+        if (pay && pay.userId === user.id) {
+            merchantPays.push({
+                payment_id: pay.id || pid,
+                order_id: pay.orderId || "",
+                amount: pay.amount,
+                status: pay.status || "pending",
+                trx_id: pay.trxId || null,
+                created_at: pay.createdAt || null
+            });
+        }
+    }
+
+    res.json({
+        ok: true,
+        merchant: user.name,
+        total_payments: merchantPays.length,
+        history: merchantPays.reverse()
+    });
+});
+
+function cryptoHash(str) {
+    const crypto = require('crypto');
+    return crypto.createHash('md5').update(str).digest('hex');
+}
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+    console.log(`PayLink Node.js server running on port ${PORT}`);
+});
