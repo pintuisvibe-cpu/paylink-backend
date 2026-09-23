@@ -5,6 +5,17 @@ const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// মিডলওয়্যার: InfinityFree প্রক্সি থেকে আসা /api.php রিকোয়েস্ট স্বয়ংক্রিয়ভাবে ক্লিন করা
+app.use((req, res, next) => {
+    if (req.url.startsWith('/api.php')) {
+        req.url = req.url.replace('/api.php', '');
+        if (req.url === '' || req.url.startsWith('?')) {
+            req.url = '/' + req.url;
+        }
+    }
+    next();
+});
+
 const RTDB_BASE = "https://fifa-score-e40b2-default-rtdb.firebaseio.com/paylink";
 const PAY_TTL = 180000;
 
@@ -34,7 +45,7 @@ async function findByKey(key) {
 
 // Health Check
 app.get(['/', '/health'], (req, res) => {
-    res.json({ ok: true, status: "PayLink Node.js Engine Active (Secure)" });
+    res.json({ ok: true, status: "PayLink Node.js Engine Active (Proxy Supported)" });
 });
 
 // 1. /go Link
@@ -65,9 +76,9 @@ app.all(['/v1/go', '/go'], async (req, res) => {
 
     await fbRequest(`/payments/${pid}`, "PUT", payData);
     
-    const host = req.headers['x-forwarded-host'] || req.headers.host;
+    // InfinityFree ডোমেইনে রিডাইরেক্ট করা
     const proto = req.headers['x-forwarded-proto'] || 'https';
-    res.redirect(`${proto}://${host}/pay.html?p=${encodeURIComponent(pid)}`);
+    res.redirect(`${proto}://netpay.free.je/pay.html?p=${encodeURIComponent(pid)}`);
 });
 
 // 2. Checkout Info
@@ -191,7 +202,7 @@ app.post('/v1/webhook_sms', async (req, res) => {
 
     // TrxID parse
     let trxId = "";
-    const trxMatch = message.match(/(?:TrxID|TxnID|Trx ID|Trx ID)[\s.:]*([A-Z0-9]{8,12})/ui);
+    const trxMatch = message.match(/(?:TrxID|TxnID|Trx ID|Txn ID)[\s.:]*([A-Z0-9]{8,12})/ui);
     if (trxMatch) trxId = trxMatch[1].toUpperCase();
     else trxId = "SMS_" + Math.random().toString(36).substring(2, 10);
 
