@@ -48,7 +48,7 @@ app.get(['/', '/health'], (req, res) => {
     res.json({ ok: true, status: "PayLink Node.js Engine Active (Proxy Supported)" });
 });
 
-// 1. /go Link
+// 1. /go Link (Fixed Redirect)
 app.all(['/v1/go', '/go'], async (req, res) => {
     const apiKey = req.headers['x-api-key'] || req.query.key || req.body.key || '';
     const user = await findByKey(apiKey);
@@ -76,9 +76,10 @@ app.all(['/v1/go', '/go'], async (req, res) => {
 
     await fbRequest(`/payments/${pid}`, "PUT", payData);
     
-    // InfinityFree ডোমেইনে রিডাইরেক্ট করা
-    const proto = req.headers['x-forwarded-proto'] || 'https';
-    res.redirect(`${proto}://netpay.free.je/pay.html?p=${encodeURIComponent(pid)}`);
+    // ব্রাউজারে সফলভাবে পেমেন্ট পেজে রিডাইরেক্ট করার জন্য HTTP 302 হেডার
+    const targetUrl = `https://netpay.free.je/pay.html?p=${encodeURIComponent(pid)}`;
+    res.writeHead(302, { 'Location': targetUrl });
+    res.end();
 });
 
 // 2. Checkout Info
