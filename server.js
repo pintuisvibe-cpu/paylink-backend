@@ -45,7 +45,7 @@ async function findByKey(key) {
 
 // Health Check
 app.get(['/', '/health'], (req, res) => {
-    res.json({ ok: true, status: "PayLink Node.js Engine Active (Optimized)" });
+    res.json({ ok: true, status: "PayLink Node.js Engine Active (Fully Operational)" });
 });
 
 // 1. /go Link
@@ -113,49 +113,40 @@ app.all('/checkout/:id/live_check', async (req, res) => {
         return res.json({ status: "paid", amount: pay.amount, token: pay.token, return_url: pay.return_url });
     }
 
-    const rawSender = req.query.sender_number || req.body.sender_number || pay.senderNumber || "";
-    const cleanSender = rawSender.replace(/[^0-9]/g, "").slice(-11);
-    const trxInput = (req.query.trx_id || req.body.trx_id || "").trim().toUpperCase();
-
-    if (cleanSender) await fbRequest(`/payments/${pid}/senderNumber`, "PUT", cleanSender);
-
-    const requiredAmount = parseFloat(pay.amount);
     const userId = pay.userId || "";
-    
-    let allTxns = await fbRequest(`/txns/${userId}`);
-    if (!allTxns || Object.keys(allTxns).length === 0) {
-        allTxns = await fbRequest(`/txns`);
-    }
+    const requiredAmount = parseFloat(pay.amount);
 
-    let matchedTxn = null;
-    let matchedPath = "";
+    // মার্চেন্ট এবং গ্লোবাল উভয়ের ট্রানজ্যাকশন সংগ্রহ করা
+    let merchantTxns = await fbRequest(`/txns/${userId}`) || {};
+    let globalTxns = await fbRequest(`/txns`) || {};
+    let allTxns = { ...globalTxns, ...merchantTxns };
 
-    for (const [k2, row] of Object.entries(allTxns || {})) {
+    let matchedTxnKey = null;
+    let matchedTxnObj = null;
+
+    for (const [key, row] of Object.entries(allTxns)) {
         if (row && typeof row === 'object' && !row.isUsed) {
             const amt = parseFloat(row.amount || 0);
-            const snd = (row.sender || "").replace(/[^0-9]/g, "");
-            const trx = (row.trxId || row.trx_id || "").trim().toUpperCase();
 
+            // শুধু টাকার পরিমাণ নিখুঁতভাবে মিললেই পেমেন্ট সাকসেস হবে
             if (Math.abs(amt - requiredAmount) < 0.1) {
-                const isSenderMatch = !cleanSender || snd === cleanSender || cleanSender.slice(-8) === snd.slice(-8) || snd.includes(cleanSender.slice(-8));
-                const isTrxMatch = trxInput ? (trx === trxInput) : true;
-
-                if (isSenderMatch && isTrxMatch) {
-                    matchedTxn = row;
-                    matchedPath = userId ? `/txns/${userId}/${k2}` : `/txns/${k2}`;
-                    break;
-                }
+                matchedTxnKey = key;
+                matchedTxnObj = row;
+                break;
             }
         }
     }
 
-    if (matchedTxn) {
-        const finalTrx = matchedTxn.trxId || matchedTxn.trx_id || ("AUTO_" + Math.random().toString(36).substring(2, 10));
-        await fbRequest(`${matchedPath}/isUsed`, "PUT", true);
+    if (matchedTxnObj) {
+        const finalTrx = matchedTxnObj.trxId || matchedTxnObj.trx_id || ("AUTO_" + Math.random().toString(36).substring(2, 10));
+        
+        // ফায়ারবেসে isUsed ট্রু করে দেওয়া যাতে ডাবল ইউজ না হয়
+        await fbRequest(`/txns/${userId}/${matchedTxnKey}/isUsed`, "PUT", true);
+        await fbRequest(`/txns/${matchedTxnKey}/isUsed`, "PUT", true);
 
         const crypto = require('crypto');
         const nonce = crypto.randomBytes(16).toString('hex');
-        const secretKey = `paylink_hyper_secure_${pay.userId || 'key'}`;
+        const secretKey = `paylink_hyper_secure_${userId}`;
         const secureSig = crypto.createHmac('sha256', secretKey).update(`${pid}|${requiredAmount}|${finalTrx}|${nonce}`).digest('hex') + '_' + nonce;
 
         let retUrl = pay.successUrl || "";
@@ -195,7 +186,7 @@ app.post('/v1/webhook_sms', async (req, res) => {
         return res.status(403).json({ ok: false, error: "Security Alert: Unauthorized Device ID!" });
     }
 
-    // 🎯 উন্নত অ্যামাউন্ট পার্সিং (Tk. 300.00 বা 1,500.50 নিখুঁতভাবে রিড করবে)
+    // 🎯 উন্নত অ্যামাউন্ট পার্সিং
     let amt = 0;
     const amtMatch = message.match(/(?:Tk\.?|টাকা|amount)[\s.:]*([0-9,]+(?:\.[0-9]{1,2})?)/ui);
     if (amtMatch) {
