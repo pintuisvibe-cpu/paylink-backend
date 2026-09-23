@@ -45,10 +45,10 @@ async function findByKey(key) {
 
 // Health Check
 app.get(['/', '/health'], (req, res) => {
-    res.json({ ok: true, status: "PayLink Node.js Engine Active (Proxy Supported)" });
+    res.json({ ok: true, status: "PayLink Node.js Engine Active (Optimized)" });
 });
 
-// 1. /go Link (Fixed Redirect)
+// 1. /go Link
 app.all(['/v1/go', '/go'], async (req, res) => {
     const apiKey = req.headers['x-api-key'] || req.query.key || req.body.key || '';
     const user = await findByKey(apiKey);
@@ -76,7 +76,6 @@ app.all(['/v1/go', '/go'], async (req, res) => {
 
     await fbRequest(`/payments/${pid}`, "PUT", payData);
     
-    // ব্রাউজারে সফলভাবে পেমেন্ট পেজে রিডাইরেক্ট করার জন্য HTTP 302 হেডার
     const targetUrl = `https://netpay.free.je/pay.html?p=${encodeURIComponent(pid)}`;
     res.writeHead(302, { 'Location': targetUrl });
     res.end();
@@ -174,7 +173,7 @@ app.all('/checkout/:id/live_check', async (req, res) => {
     res.json({ status: "pending", message: "SMS মেলানো হচ্ছে..." });
 });
 
-// 4. Secure App Webhook (SMS Reader App with Device Binding)
+// 4. Secure App Webhook (SMS Reader App with Advanced Amount Parser)
 app.post('/v1/webhook_sms', async (req, res) => {
     const body = req.body || {};
     const apiKeyInput = body.api_key || "";
@@ -188,7 +187,7 @@ app.post('/v1/webhook_sms', async (req, res) => {
 
     if (!message) return res.status(400).json({ ok: false, error: "Empty message body" });
 
-    // 🛡️ সিকিউরিটি: ডিভাইস আইডি বাইন্ডিং চেক
+    // 🛡️ ডিভাইস আইডি বাইন্ডিং চেক
     const registeredDeviceId = user.deviceId || "";
     if (registeredDeviceId === "") {
         await fbRequest(`/users/${user.id}/deviceId`, "PUT", deviceIdInput);
@@ -196,12 +195,14 @@ app.post('/v1/webhook_sms', async (req, res) => {
         return res.status(403).json({ ok: false, error: "Security Alert: Unauthorized Device ID!" });
     }
 
-    // Amount parse
+    // 🎯 উন্নত অ্যামাউন্ট পার্সিং (Tk. 300.00 বা 1,500.50 নিখুঁতভাবে রিড করবে)
     let amt = 0;
-    const amtMatch = message.match(/(?:Tk|টাকা|amount)[\s.:]*([0-9]+(?:\.[0-9]{1,2})?)/ui);
-    if (amtMatch) amt = parseFloat(amtMatch[1]);
+    const amtMatch = message.match(/(?:Tk\.?|টাকা|amount)[\s.:]*([0-9,]+(?:\.[0-9]{1,2})?)/ui);
+    if (amtMatch) {
+        amt = parseFloat(amtMatch[1].replace(/,/g, ''));
+    }
 
-    // TrxID parse
+    // TrxID পার্সিং
     let trxId = "";
     const trxMatch = message.match(/(?:TrxID|TxnID|Trx ID|Txn ID)[\s.:]*([A-Z0-9]{8,12})/ui);
     if (trxMatch) trxId = trxMatch[1].toUpperCase();
