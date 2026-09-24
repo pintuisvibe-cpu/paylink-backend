@@ -45,7 +45,7 @@ async function findByKey(key) {
 
 // Health Check
 app.get(['/', '/health'], (req, res) => {
-    res.json({ ok: true, status: "PayLink Node.js Engine Active (Fully Operational)" });
+    res.json({ ok: true, status: "PayLink Node.js Engine Active (Fully Operational & Fixed)" });
 });
 
 // 1. /go Link
@@ -103,7 +103,7 @@ app.get('/checkout/:id', async (req, res) => {
     });
 });
 
-// 3. Live Matching Engine
+// 3. Live Matching Engine (Fixed isUsed Update)
 app.all('/checkout/:id/live_check', async (req, res) => {
     const pid = req.params.id;
     const pay = await fbRequest(`/payments/${pid}`);
@@ -116,22 +116,22 @@ app.all('/checkout/:id/live_check', async (req, res) => {
     const userId = pay.userId || "";
     const requiredAmount = parseFloat(pay.amount);
 
-    // মার্চেন্ট এবং গ্লোবাল উভয়ের ট্রানজ্যাকশন সংগ্রহ করা
     let merchantTxns = await fbRequest(`/txns/${userId}`) || {};
     let globalTxns = await fbRequest(`/txns`) || {};
     let allTxns = { ...globalTxns, ...merchantTxns };
 
     let matchedTxnKey = null;
     let matchedTxnObj = null;
+    let matchedPath = "";
 
     for (const [key, row] of Object.entries(allTxns)) {
         if (row && typeof row === 'object' && !row.isUsed) {
             const amt = parseFloat(row.amount || 0);
 
-            // শুধু টাকার পরিমাণ নিখুঁতভাবে মিললেই পেমেন্ট সাকসেস হবে
             if (Math.abs(amt - requiredAmount) < 0.1) {
                 matchedTxnKey = key;
                 matchedTxnObj = row;
+                matchedPath = merchantTxns[key] ? `/txns/${userId}/${key}` : `/txns/${key}`;
                 break;
             }
         }
@@ -140,9 +140,14 @@ app.all('/checkout/:id/live_check', async (req, res) => {
     if (matchedTxnObj) {
         const finalTrx = matchedTxnObj.trxId || matchedTxnObj.trx_id || ("AUTO_" + Math.random().toString(36).substring(2, 10));
         
-        // ফায়ারবেসে isUsed ট্রু করে দেওয়া যাতে ডাবল ইউজ না হয়
-        await fbRequest(`/txns/${userId}/${matchedTxnKey}/isUsed`, "PUT", true);
-        await fbRequest(`/txns/${matchedTxnKey}/isUsed`, "PUT", true);
+        // 🛡️ ফায়ারবেসে isUsed সফলভাবে true করা
+        if (matchedPath) {
+            await fbRequest(`${matchedPath}/isUsed`, "PUT", true);
+        }
+        if (matchedTxnKey) {
+            await fbRequest(`/txns/${userId}/${matchedTxnKey}/isUsed`, "PUT", true);
+            await fbRequest(`/txns/${matchedTxnKey}/isUsed`, "PUT", true);
+        }
 
         const crypto = require('crypto');
         const nonce = crypto.randomBytes(16).toString('hex');
