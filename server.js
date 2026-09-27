@@ -17,7 +17,7 @@ app.use((req, res, next) => {
 });
 
 const RTDB_BASE = "https://fifa-score-e40b2-default-rtdb.firebaseio.com/paylink";
-const PAY_TTL = 180000;
+const PAY_TTL = 300000; // পেমেন্ট ইনভয়েস ৫ মিনিট পর্যন্ত সচল থাকবে
 
 // Firebase Helper
 async function fbRequest(path, method = "GET", data = null) {
@@ -45,7 +45,7 @@ async function findByKey(key) {
 
 // Health Check
 app.get(['/', '/health'], (req, res) => {
-    res.json({ ok: true, status: "PayLink Node.js Engine Active (Fully Operational & Fixed)" });
+    res.json({ ok: true, status: "PayLink Node.js Engine Active (5-Min SMS Expiry Secured)" });
 });
 
 // 1. /go Link
@@ -103,7 +103,7 @@ app.get('/checkout/:id', async (req, res) => {
     });
 });
 
-// 3. Live Matching Engine (Fixed isUsed Update)
+// 3. Live Matching Engine (With 5-Min SMS Expiry Security)
 app.all('/checkout/:id/live_check', async (req, res) => {
     const pid = req.params.id;
     const pay = await fbRequest(`/payments/${pid}`);
@@ -124,8 +124,18 @@ app.all('/checkout/:id/live_check', async (req, res) => {
     let matchedTxnObj = null;
     let matchedPath = "";
 
+    const currentTime = Date.now();
+    const fiveMinutesInMs = 5 * 60 * 1000; // ৫ মিনিট
+
     for (const [key, row] of Object.entries(allTxns)) {
         if (row && typeof row === 'object' && !row.isUsed) {
+            
+            // 🛡️ সিকিউরিটি চেক: ৫ মিনিটের বেশি পুরোনো SMS হলে সেটি ব্লক বা স্কিপ হবে
+            const smsTimestamp = row.timestamp || 0;
+            if (smsTimestamp > 0 && (currentTime - smsTimestamp > fiveMinutesInMs)) {
+                continue; // এই SMS-এর মেয়াদ শেষ, তাই স্কিপ করা হলো
+            }
+
             const amt = parseFloat(row.amount || 0);
 
             if (Math.abs(amt - requiredAmount) < 0.1) {
@@ -140,7 +150,6 @@ app.all('/checkout/:id/live_check', async (req, res) => {
     if (matchedTxnObj) {
         const finalTrx = matchedTxnObj.trxId || matchedTxnObj.trx_id || ("AUTO_" + Math.random().toString(36).substring(2, 10));
         
-        // 🛡️ ফায়ারবেসে isUsed সফলভাবে true করা
         if (matchedPath) {
             await fbRequest(`${matchedPath}/isUsed`, "PUT", true);
         }
@@ -191,16 +200,14 @@ app.post('/v1/webhook_sms', async (req, res) => {
         return res.status(403).json({ ok: false, error: "Security Alert: Unauthorized Device ID!" });
     }
 
-    // 🎯 উন্নত অ্যামাউন্ট পার্সিং
     let amt = 0;
     const amtMatch = message.match(/(?:Tk\.?|টাকা|amount)[\s.:]*([0-9,]+(?:\.[0-9]{1,2})?)/ui);
     if (amtMatch) {
         amt = parseFloat(amtMatch[1].replace(/,/g, ''));
     }
 
-    // TrxID পার্সিং
     let trxId = "";
-    const trxMatch = message.match(/(?:TrxID|TxnID|Trx ID|Txn ID)[\s.:]*([A-Z0-9]{8,12})/ui);
+    const trxMatch = message.match(/(?:TrxID|TxnID|Trx ID|Trx ID)[\s.:]*([A-Z0-9]{8,12})/ui);
     if (trxMatch) trxId = trxMatch[1].toUpperCase();
     else trxId = "SMS_" + Math.random().toString(36).substring(2, 10);
 
