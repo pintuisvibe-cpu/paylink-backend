@@ -1,7 +1,7 @@
 {
   "name": "paylink-backend",
-  "version": "2.0.0",
-  "description": "PayLink Node.js Backend (Firebase Admin SDK + Express)",
+  "version": "3.0.0",
+  "description": "PayLink — frontend + backend একসাথে (Express + Firebase Admin)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
