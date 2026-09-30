@@ -53,7 +53,15 @@ if (!admin.apps.length) {
   } else if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
     credential = admin.credential.applicationDefault();
   } else {
-    credential = admin.credential.cert(require('./serviceAccountKey.json'));
+    // লোকাল ডেভের জন্য: প্রজেক্ট ফোল্ডারে serviceAccountKey.json (GitHub-এ push করবেন না)
+    try {
+      credential = admin.credential.cert(require('./serviceAccountKey.json'));
+    } catch (e) {
+      console.error('❌ Firebase service account পাওয়া যাচ্ছে না!');
+      console.error('   Render → Environment → FIREBASE_SERVICE_ACCOUNT = (serviceAccountKey.json এর পুরো কনটেন্ট)');
+      console.error('   অথবা GOOGLE_APPLICATION_CREDENTIALS = (secret file path) দিন।');
+      process.exit(1);
+    }
   }
   admin.initializeApp({
     credential,
