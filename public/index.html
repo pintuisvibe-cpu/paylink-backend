@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PayLink Merchant Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root{--bg:#0b0b0e;--card:#16161c;--line:#ffffff12;--text:#f4f1ea;--muted:#9a968c;--rose:#006a4e;--lime:#c8e86a}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:Sora,"Noto Sans Bengali",sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+    .wrap{width:min(720px,calc(100% - 28px));margin:0 auto;padding:22px 0 72px}
+    .narrow{width:min(400px,calc(100% - 24px));margin:10vh auto}
+    .top,.nav{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+    .brand{display:flex;gap:8px;align-items:center;font-weight:700;font-size:18px;cursor:pointer}
+    .mark{width:28px;height:28px;border-radius:8px;background:var(--rose);display:grid;place-items:center;font-size:14px;color:#fff}
+    h1{font-size:clamp(26px,5vw,38px);letter-spacing:-.04em;line-height:1.2;margin:18px 0 10px}
+    h2{font-size:15px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:22px 0 10px}
+    .sub{color:var(--muted);font-size:14px;line-height:1.55}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 12px}
+    .btn{border:0;cursor:pointer;border-radius:999px;padding:11px 16px;font-weight:600;font-family:inherit;background:transparent;color:inherit}
+    .btn-rose{background:var(--rose);color:#fff}
+    .btn-ghost{border:1px solid var(--line)}
+    .btn-full{width:100%;margin-top:12px}
+    label{display:block;font-size:12px;color:var(--muted);margin:10px 0 6px}
+    input,textarea,select{width:100%;background:#0e0e12;border:1px solid var(--line);color:var(--text);border-radius:12px;padding:11px 12px;font-family:inherit}
+    .err{display:none;background:#3a1018;color:#ff8eab;padding:10px;border-radius:10px;margin:8px 0;font-size:13px}
+    .err.show{display:block}
+    .ok{color:var(--lime);font-size:13px;margin-top:8px;word-break:break-all}
+    .hidden{display:none !important}
+    a{color:#7aa4ff}
+    .keybox{background:#0e0e12;border:1px dashed #006a4e88;border-radius:12px;padding:12px;display:flex;justify-content:space-between;gap:8px;align-items:center;word-break:break-all}
+    .mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+    .badge{display:inline-flex;padding:3px 9px;border-radius:999px;font-size:12px}
+    .paid{background:#1c2a12;color:var(--lime)}
+    .pending{background:#2a2412;color:#f5c14a}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left}
+    th{color:var(--muted);font-weight:500}
+    .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0 16px}
+    .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+    .stat b{display:block;font-size:22px;margin-top:2px}
+    .grid-3{display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:8px;margin-top:6px}
+  </style>
+
+  <!-- FIREBASE AUTH SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCzpE8kCWlqe_GTMTkIxAfEdmZKE4tB-cY",
+      authDomain: "fifa-score-e40b2.firebaseapp.com",
+      databaseURL: "https://fifa-score-e40b2-default-rtdb.firebaseio.com",
+      projectId: "fifa-score-e40b2",
+      storageBucket: "fifa-score-e40b2.firebasestorage.app",
+      messagingSenderId: "184413074538",
+      appId: "1:184413074538:web:36478b7235c22673120613"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    window.fbAuth = auth;
+    window.fbSignIn = signInWithEmailAndPassword;
+    window.fbSignUp = createUserWithEmailAndPassword;
+    window.fbSignOut = signOut;
+  </script>
+</head>
+<body>
+  <!-- HOME -->
+  <div id="v-home" class="wrap hidden">
+    <div class="nav">
+      <div class="brand" onclick="go('home')"><span class="mark">⌁</span> PayLink</div>
+      <div>
+        <button class="btn btn-ghost" type="button" onclick="go('login')">লগইন</button>
+        <button class="btn btn-rose" type="button" onclick="go('register')">শুরু করুন</button>
+      </div>
+    </div>
+    <h1>স্বয়ংক্রিয় পেমেন্ট গেটওয়ে<br /><span style="color:var(--lime)">মার্চেন্ট ড্যাশবোর্ড</span></h1>
+    <button class="btn btn-rose" style="margin-top:15px" type="button" onclick="go('register')">অ্যাকাউন্ট তৈরি করুন</button>
+  </div>
+
+  <!-- LOGIN -->
+  <form id="v-login" class="card narrow hidden" onsubmit="return doLogin(event)" autocomplete="on">
+    <div class="brand" onclick="go('home')" style="margin-bottom:8px"><span class="mark">⌁</span> PayLink</div>
+    <h1 style="font-size:24px;margin:4px 0 8px">লগইন</h1>
+    <div class="err" id="loginErr"></div>
+    <label>ইমেইল</label>
+    <input id="loginEmail" name="username" type="email" required autocomplete="username" placeholder="example@gmail.com" />
+    <label>পাসওয়ার্ড</label>
+    <input id="loginPass" name="password" type="password" required autocomplete="current-password" placeholder="••••••••" />
+    <button class="btn btn-rose btn-full" id="loginBtn" type="submit">লগইন করুন</button>
+    <p class="sub" style="text-align:center;margin-top:14px">অ্যাকাউন্ট নেই? <a href="#register">খুলুন</a></p>
+  </form>
+
+  <!-- REGISTER -->
+  <form id="v-register" class="card narrow hidden" onsubmit="return doRegister(event)" autocomplete="on">
+    <div class="brand" onclick="go('home')" style="margin-bottom:8px"><span class="mark">⌁</span> PayLink</div>
+    <h1 style="font-size:24px;margin:4px 0 8px">নতুন মার্চেন্ট অ্যাকাউন্ট</h1>
+    <div class="err" id="regErr"></div>
+    <label>শপ/ব্যবসার নাম</label>
+    <input id="regName" name="organization" required placeholder="Network Computer" autocomplete="organization" />
+    <label>ইমেইল</label>
+    <input id="regEmail" name="email" type="email" required autocomplete="username email" placeholder="example@gmail.com" />
+    <label>পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label>
+    <input id="regPass" name="password" type="password" minlength="6" required autocomplete="new-password" placeholder="••••••••" />
+    <label>বিকাশ/নগদ নাম্বার</label>
+    <input id="regBkash" name="tel" type="tel" placeholder="019XXXXXXXX" required autocomplete="tel" />
+    <button class="btn btn-rose btn-full" id="regBtn" type="submit">অ্যাকাউন্ট তৈরি করুন</button>
+    <p class="sub" style="text-align:center;margin-top:14px">আগেই অ্যাকাউন্ট আছে? <a href="#login">লগইন</a></p>
+  </form>
+
+  <!-- APP / DASHBOARD -->
+  <div id="v-app" class="wrap hidden">
+    <div class="top">
+      <div class="brand" onclick="go('app')"><span class="mark">⌁</span> PayLink Panel</div>
+      <div>
+        <span id="who" class="sub" style="margin-right:8px"></span>
+        <button class="btn btn-ghost" type="button" onclick="logout()">লগআউট</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">মোট পেমেন্ট<b id="stPay">০</b></div>
+      <div class="stat">সফল ট্রানজ্যাকশন<b id="stPaid">০</b></div>
+    </div>
+
+    <!-- মার্চেন্ট ওয়ালেট ও প্রোফাইল সেটিংস -->
+    <h2>মার্চেন্ট প্রোফাইল ও ওয়ালেট সেটিংস</h2>
+    <div class="card">
+      <label>ওয়েবসাইট/ব্যবসার নাম (Merchant Name)</label>
+      <input id="merchantNameInput" placeholder="Global Service" />
+
+      <label>টাকা গ্রহণ করার নাম্বার (bKash/Nagad Number)</label>
+      <input id="bkash" placeholder="019XXXXXXXX" />
+
+      <label>লোগো ইমেজ লিংক (Logo URL)</label>
+      <input id="merchantLogo" placeholder="https://example.com/logo.png" />
+
+      <label>সাকসেস URL (Success/Return URL)</label>
+      <input id="merchantSuccessUrl" placeholder="https://yourwebsite.com/recharge.php" />
+
+      <label>অনুমোদিত ডোমেইন (Domain Whitelisting / Lock)</label>
+      <input id="merchantDomain" placeholder="myshop.com" />
+
+      <label>ওয়েব হুক URL (IPN URL - পেমেন্ট নোটিফিকেশনের জন্য)</label>
+      <input id="merchantWebhook" placeholder="https://myshop.com/ipn_listener.php" />
+
+      <label>চেকআউট পেজ টেমপ্লেট</label>
+      <select id="selTemplate">
+        <option value="classic">Template 1 (Classic / সাধারণ)</option>
+        <option value="bkash_v1">Template 2 (bKash Gateway / ৩-স্টেপ)</option>
+      </select>
+      
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:12px">
+        <input type="checkbox" id="skipTrx" style="width:18px;height:18px" checked />
+        <span style="font-size:13px;font-weight:600">TrxID স্কিপ করুন (শুধু মোবাইল নাম্বার দিয়ে অটো-রিচার্জ)</span>
+      </label>
+
+      <button class="btn btn-rose" style="margin-top:14px" type="button" onclick="saveShopSettings()">সেভ করুন</button>
+      <div class="ok" id="shopOk"></div>
+    </div>
+
+    <!-- ANDROID APP CONNECTIVITY & SECURE TOKEN -->
+    <h2>অ্যান্ড্রয়েড অ্যাপ কানেক্টিভিটি (SMS Reader App Setup)</h2>
+    <div class="card">
+      <label>আপনার সিক্রেট API Key (App Pairing Token)</label>
+      <div class="keybox" style="margin-bottom:10px;">
+        <span class="mono" id="appApiKeyBox">লোড হচ্ছে...</span>
+        <button class="btn btn-ghost" type="button" onclick="copy('appApiKeyBox')">কপি</button>
+      </div>
+
+      <label>SMS Webhook URL (অ্যাপ এই ঠিকানায় সরাসরি SMS পাঠাবে)</label>
+      <div class="keybox">
+        <span class="mono" id="appWebhookBox">লোড হচ্ছে...</span>
+        <button class="btn btn-ghost" type="button" onclick="copy('appWebhookBox')">কপি</button>
+      </div>
+    </div>
+
+    <!-- API ENDPOINTS & CONFIGURATION -->
+    <h2>সকল API Endpoints ও বিবরণ</h2>
+    <div class="card">
+      <label>1. পেমেন্ট তৈরি করার লিংক (Go Link / Redirect URL)</label>
+      <div class="keybox" style="margin-bottom:10px;">
+        <span class="mono" id="epGo">লোড হচ্ছে...</span>
+        <button class="btn btn-ghost" type="button" onclick="copy('epGo')">কপি</button>
+      </div>
+
+      <label>2. পেমেন্ট স্ট্যাটাস চেক API (GET)</label>
+      <div class="keybox" style="margin-bottom:10px;">
+        <span class="mono" id="epStatus">লোড হচ্ছে...</span>
+        <button class="btn btn-ghost" type="button" onclick="copy('epStatus')">কপি</button>
+      </div>
+
+      <label>3. পেমেন্ট হিস্ট্রি API (GET)</label>
+      <div class="keybox" style="margin-bottom:10px;">
+        <span class="mono" id="epHistory">লোড হচ্ছে...</span>
+        <button class="btn btn-ghost" type="button" onclick="copy('epHistory')">কপি</button>
+      </div>
+
+      <label>4. টোকেন ভ্যালিডেশন API (POST)</label>
+      <div class="keybox">
+        <span class="mono" id="epValidate">লোড হচ্ছে...</span>
+        <button class="btn btn-ghost" type="button" onclick="copy('epValidate')">কপি</button>
+      </div>
+    </div>
+
+    <!-- টেস্ট পেমেন্ট লিংক তৈরি -->
+    <h2>পেমেন্ট লিংক তৈরি করুন (টেস্ট)</h2>
+    <div class="card">
+      <label>টাকার পরিমাণ (৳)</label>
+      <input id="testAmt" type="number" value="150" min="1" max="25000" />
+      <button class="btn btn-rose" style="margin-top:12px" type="button" onclick="testPay()">লিংক তৈরি করুন</button>
+      <div class="ok" id="testOk"></div>
+      <div class="err" id="testErr"></div>
+    </div>
+
+    <h2>পেমেন্ট হিস্ট্রি</h2>
+    <div class="card">
+      <div style="overflow:auto">
+        <table>
+          <thead><tr><th>অর্ডার আইডি</th><th>টাকা</th><th>স্ট্যাটাস</th><th>TrxID</th></tr></thead>
+          <tbody id="payBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+<script>
+const RTDB = "https://fifa-score-e40b2-default-rtdb.firebaseio.com/paylink";
+
+function myUid(){ return (window.fbAuth && window.fbAuth.currentUser && window.fbAuth.currentUser.uid) || localStorage.getItem("pl_uid") || ""; }
+function copy(id){
+  const el = document.getElementById(id);
+  navigator.clipboard.writeText(el.innerText || el.value);
+  alert("কপি হয়েছে!");
+}
+function showErr(id, m){ const e = document.getElementById(id); e.textContent = m || ""; e.classList.toggle("show", !!m); }
+
+// Firebase module script deferred — তাই প্রয়োজনে অপেক্ষা করে
+async function plAuth(){
+  for (let i = 0; i < 100 && !window.fbAuth; i++) await new Promise(r => setTimeout(r, 50));
+  return window.fbAuth || null;
+}
+
+async function rtdb(path, method="GET", body=null){
+  const [p, q] = path.split("?");
+  const params = [];
+  if (q) params.push(q);
+  const auth = await plAuth();
+  const cu = auth && auth.currentUser;
+  if (cu) params.push("auth=" + encodeURIComponent(await cu.getIdToken()));
+  const url = RTDB + p + ".json" + (params.length ? "?" + params.join("&") : "");
+  const opts = { method, headers: body ? { "Content-Type":"application/json" } : undefined, body: body ? JSON.stringify(body) : undefined };
+  const r = await fetch(url, opts);
+  if(!r.ok) console.warn("RTDB", r.status, p);
+  return await r.json().catch(()=>null);
+}
+
+async function doLogin(e){
+  e.preventDefault();
+  showErr("loginErr", "");
+  const email = document.getElementById("loginEmail").value.trim();
+  const pass = document.getElementById("loginPass").value;
+  const btn = document.getElementById("loginBtn");
+  btn.disabled = true; btn.innerText = "লগইন হচ্ছে...";
+  if (!window.fbSignIn) { showErr("loginErr", "Firebase এখনো লোড হয়নি — পেজ একবার রিলোড করুন।"); return false; }
+  try {
+    const cred = await window.fbSignIn(window.fbAuth, email, pass);
+    localStorage.setItem("pl_uid", cred.user.uid);
+    go("app");
+  } catch(err) {
+    showErr("loginErr", "ইমেইল বা পাসওয়ার্ড ভুল!");
+    btn.disabled = false; btn.innerText = "লগইন করুন";
+  }
+  return false;
+}
+
+async function doRegister(e){
+  e.preventDefault();
+  showErr("regErr", "");
+  const email = document.getElementById("regEmail").value.trim();
+  const pass = document.getElementById("regPass").value;
+  const name = document.getElementById("regName").value.trim();
+  const num = document.getElementById("regBkash").value.trim();
+  const btn = document.getElementById("regBtn");
+  btn.disabled = true; btn.innerText = "অ্যাকাউন্ট তৈরি হচ্ছে...";
+  if (!window.fbSignUp) { showErr("regErr", "Firebase এখনো লোড হয়নি — পেজ একবার রিলোড করুন।"); return false; }
+  try {
+    const cred = await window.fbSignUp(window.fbAuth, email, pass);
+    const uid = cred.user.uid;
+    localStorage.setItem("pl_uid", uid);
+    const pk = "pk_live_" + Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2,'0')).join('');
+    const profile = { id: uid, name, email, bkashNumber: num, pkKey: pk, successUrl: "https://networkcomputer2.site.je/recharge.php", skipTrx: true, template: "classic" };
+    await rtdb(`/users/${uid}`, "PUT", profile);
+    await rtdb(`/apikeys/${pk}`, "PUT", { userId: uid });
+    alert("অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে!");
+    go("app");
+  } catch(err) {
+    showErr("regErr", err.message);
+    btn.disabled = false; btn.innerText = "অ্যাকাউন্ট তৈরি করুন";
+  }
+  return false;
+}
+
+function logout(){
+  window.fbSignOut(window.fbAuth);
+  localStorage.clear();
+  location.hash = "login";
+  render();
+}
+
+async function loadDash(){
+  // আসল লগইন uid নিশ্চিত করা (localStorage-এ পুরনো uid থেকে যেত)
+  const auth = await plAuth();
+  const realUid = auth && auth.currentUser && auth.currentUser.uid;
+  if (!realUid) { localStorage.removeItem("pl_uid"); go("login"); return; }
+  const uid = realUid;
+  const user = await rtdb(`/users/${uid}`) || {};
+  document.getElementById("who").textContent = user.name || user.email || "";
+
+  document.getElementById("merchantNameInput").value = user.name || "";
+  document.getElementById("bkash").value = user.bkashNumber || "";
+  document.getElementById("merchantLogo").value = user.merchantLogo || "";
+  document.getElementById("merchantSuccessUrl").value = user.successUrl || "";
+  document.getElementById("merchantDomain").value = user.allowedDomain || "";
+  document.getElementById("merchantWebhook").value = user.webhookUrl || "";
+  document.getElementById("selTemplate").value = user.template || "classic";
+  document.getElementById("skipTrx").checked = user.skipTrx !== false;
+
+  // সরাসরি রেন্ডার লাইভ ব্যাকএন্ড ডোমেইন (config.js থেকে)
+  const renderBackendUrl = (window.PL_CONFIG && window.PL_CONFIG.directBase) || "https://paylink-api-3d4o.onrender.com";
+  const apiBase = (window.PL_CONFIG && window.PL_CONFIG.apiBase) || (location.origin + "/api.php");
+  const userApiKey = user.pkKey || "your_api_key";
+
+  document.getElementById("appApiKeyBox").innerText = userApiKey;
+  document.getElementById("appWebhookBox").innerText = `${renderBackendUrl}/v1/webhook_sms`;
+
+  // গো-লিংক সবসময় আপনার মূল ডোমেইন (netpay.free.je) দিয়ে তৈরি হবে
+  document.getElementById("epGo").innerText = `${renderBackendUrl}/v1/go?key=${userApiKey}&amount=150&order_id=ORD_123`;
+  
+  document.getElementById("epStatus").innerText = `${renderBackendUrl}/checkout/{payment_id}`;
+  document.getElementById("epHistory").innerText = `${renderBackendUrl}/v1/history?key=${userApiKey}`;
+  document.getElementById("epValidate").innerText = `${renderBackendUrl}/v1/validate_token`;
+
+  const allPay = await rtdb(`/payments?orderBy=${encodeURIComponent('"userId"')}&equalTo=${encodeURIComponent(uid)}`) || {};
+  const pays = Object.values(allPay).filter(p => p.userId === uid).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  document.getElementById("stPay").textContent = pays.length;
+  document.getElementById("stPaid").textContent = pays.filter(p => p.status === 'paid').length;
+
+  document.getElementById("payBody").innerHTML = pays.length ? pays.map(p => `
+    <tr>
+      <td class="mono">${p.orderId || p.order_id || "—"}</td>
+      <td>৳${p.amount}</td>
+      <td><span class="badge ${p.status === 'paid' ? 'paid' : 'pending'}">${p.status}</span></td>
+      <td class="mono">${p.trxId || p.trx_id || "—"}</td>
+    </tr>
+  `).join("") : `<tr><td colspan="4" class="sub" style="text-align:center">কোনো পেমেন্ট নেই</td></tr>`;
+}
+
+async function saveShopSettings() {
+  shopOk.textContent = "সেভ হচ্ছে...";
+  const uid = myUid();
+  const name = document.getElementById("merchantNameInput").value.trim();
+  const bkashNumber = bkash.value.trim();
+  const merchantLogo = document.getElementById("merchantLogo").value.trim();
+  const successUrl = document.getElementById("merchantSuccessUrl").value.trim();
+  const allowedDomain = document.getElementById("merchantDomain").value.trim();
+  const webhookUrl = document.getElementById("merchantWebhook").value.trim();
+  const template = document.getElementById("selTemplate").value;
+  const skipTrx = document.getElementById("skipTrx").checked;
+
+  await rtdb(`/users/${uid}`, "PATCH", { name, bkashNumber, merchantLogo, successUrl, allowedDomain, webhookUrl, template, skipTrx });
+  shopOk.textContent = "✓ সেটিংস সফলভাবে সংরক্ষিত হয়েছে!";
+  setTimeout(() => shopOk.textContent = "", 3000);
+  loadDash();
+}
+
+async function testPay(){
+  showErr("testErr",""); 
+  document.getElementById("testOk").textContent = "";
+  const amount = Number(document.getElementById("testAmt").value);
+  if(!amount || amount < 1) return showErr("testErr", "সঠিক টাকার পরিমাণ দিন");
+  const uid = myUid();
+  const user = await rtdb(`/users/${uid}`) || {};
+  const pid = "pay_" + Math.random().toString(16).slice(2,10) + Date.now().toString(16).slice(-6);
+
+  const payData = {
+    id: pid, payment_id: pid, userId: uid,
+    merchant_name: user.name || "Shop",
+    bkashNumber: user.bkashNumber || "01920728019",
+    skipTrx: user.skipTrx !== false,
+    template: user.template || "classic",
+    merchantLogo: user.merchantLogo || "",
+    orderId: "TEST_" + Date.now(),
+    amount: amount,
+    successUrl: user.successUrl || "https://networkcomputer2.site.je/recharge.php",
+    status: "pending", createdAt: Date.now(), expiresAt: Date.now() + 300000
+  };
+  await rtdb(`/payments/${pid}`, "PUT", payData);
+  const checkoutUrl = location.origin + "/pay.html?p=" + encodeURIComponent(pid);
+  document.getElementById("testOk").innerHTML = `✓ লিংক তৈরি হয়েছে: <a href="${checkoutUrl}" target="_blank" style="color:var(--lime);text-decoration:underline">পেমেন্ট পেজ খুলুন</a>`;
+  loadDash();
+}
+
+function go(name){ location.hash = name; }
+function render(){
+  const h = (location.hash || "#home").replace("#", "");
+  const authed = !!myUid();
+  let r = h;
+  if(authed && (h === "home" || h === "login" || h === "register")) r = "app";
+  if(!authed && h === "app") r = "login";
+  ["home","login","register","app"].forEach(n => document.getElementById("v-" + n).classList.toggle("hidden", n !== r));
+  if(r === "app") loadDash();
+}
+window.addEventListener("hashchange", render);
+// module script deferred — তাই DOMContentLoaded-এর পর render(), নাহলে fbAuth তৈরি হয়নি
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", render);
+else render();
+</script>
+</body>
+</html>
