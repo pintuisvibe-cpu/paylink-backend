@@ -1,80 +1,104 @@
-# PayLink Backend (v2)
+# PayLink — সবকিছু Render-এ (frontend + backend)
 
-Express + **Firebase Admin SDK** backend for the PayLink payment gateway.
+Express + Firebase Admin SDK. একটাই সার্ভিস, একটাই ডোমেইন — **InfinityFree, PHP proxy, `.htaccess`, CORS কিছুই নেই।**
 
-## ⚠️ v1 → v2 এ কী বদলালো (এটা না পড়লে deploy ভাঙবে)
+```
+paylink-render-all/
+├── server.js            ← API + static file serving
+├── package.json
+├── .gitignore
+├── .env.example         ← env var template (আসল মান Render-এ দিতে হবে)
+├── firebase-rules.json  ← Firebase Console-এ পেস্ট (হোস্টে আপলোড করার দরকার নেই)
+└── public/
+    ├── index.html       ← merchant dashboard
+    ├── pay.html         ← চেকআউট পেজ
+    ├── 404.html
+    ├── robots.txt
+    └── config.js        ← একই origin, তাই proxy নেই
+```
 
-| # | বিষয় | v1 | v2 |
-|---|---|---|---|
-| 1 | **Firebase access** | `axios` দিয়ে plain REST, কোনো auth token ছাড়া | **`firebase-admin` SDK** (security rules bypass করে) |
-| 2 | `/txns` পড়া | `/txns` (সব মার্চেন্টের SMS) + `/txns/{uid}` merge | শুধু `/txns/{uid}` — cross-merchant payment mismatch বাগ ফিক্সড |
-| 3 | `merchantLogo` / `template` | পেমেন্ট রেকর্ডে ছিল না | যোগ করা হলো (pay.html ও classic template-এর জন্য দরকার) |
-| 4 | `/v1/validate_token` | রুটই ছিল না (404) | HMAC token verify ইমপ্লিমেন্ট করা হলো |
-| 5 | `/v1/reset_device` | ছিল না | যোগ করা (নতুন ফোনে device lock আউট হলে) |
-| 6 | CORS | header ছিল না | allowlist middleware |
-| 7 | `fbRequest` error | চুপচাপ `{}` return (বাগ লুকাত) | `console.error` দিয়ে log করে |
-| 8 | `SITE_URL` | hardcoded `netpay.free.je` | env var |
-| 9 | `axios` dependency | ছিল | সরানো (Firebase-এর জন্য আর লাগছে না) |
+---
 
-### 🔴 #১ কেন বাধ্যতামূলক
-v1 `axios.get("https://...firebaseio.com/paylink/apikeys/...")` — কোনো token ছাড়া। এটা কাজ করত **শুধু потому что Realtime Database rules test-mode (`.read: true`)** ছিল। Secure rules apply করার সাথে সাথে সব read `{}` আর সব write fail → `/v1/go`, `/v1/history`, `webhook_sms`, `live_check` **সব চুপচাপ ভেঙে যেত**। Admin SDK rules bypass করে, তাই rules যেকোনো কিছুই হোক backend চলবে।
+## ⚠️ Deploy করার আগে ১টা জিনিস অবশ্যই করুন
+
+### Firebase Console → Authentication → Settings → **Authorized domains**
+আপনার Render URL (`your-app.onrender.com`) যোগ করুন। **না করলে লগইন/রেজিস্ট্রেশন কাজ করবে না** (Firebase Auth unknown domain-এ চলে না)।
+
+---
 
 ## Deploy (Render)
 
-1. **Service account key বানান**
-   Firebase Console → ⚙️ Project Settings → **Service accounts** → **Generate new private key**
-   → JSON ফাইল ডাউনলোড হবে। **এই ফাইল GitHub-এ push করবেন না** (`.gitignore`-এ already আছে)।
+1. **Service account key**
+   Firebase Console → ⚙️ Project Settings → **Service accounts** → **Generate new private key** → JSON
 
-2. **Render → Environment variables**
+2. **Render → New → Web Service** (Static Site নয়, **Web Service**)
+   - Repository: আপনার GitHub repo
+   - **Build Command:** `npm install`
+   - **Start Command:** `npm start`
+   - Instance type: Free
+
+3. **Render → Environment → Add Environment Variable**
    ```
    FIREBASE_SERVICE_ACCOUNT = <serviceAccountKey.json এর পুরো কনটেন্ট, এক লাইনে>
-   SITE_URL                = https://netpay.free.je
-   RTDB_URL                = https://fifa-score-e40b2-default-rtdb.firebaseio.com
-   ALLOWED_ORIGINS         = https://netpay.free.je
    ```
-   > `FIREBASE_SERVICE_ACCOUNT` এ JSON পেস্ট করুন — `private_key` এর ভেতরের `\n` escape sequence
-   > জায়গায় রেখে দিন, `JSON.parse()` সঠিকভাবে handle করবে।
+   > `private_key` এর ভেতরের `\n` escape sequence হুবহু রেখে দিন — `JSON.parse()` ঠিকভাবে handle করবে।
+   >
+   > বিকল্প: Render → **Secret Files** দিয়ে `serviceAccountKey.json` মাউন্ট করে
+   > `GOOGLE_APPLICATION_CREDENTIALS=/etc/secrets/serviceAccountKey.json` env var দিন।
 
-   বিকল্প: Render → **Secret Files** দিয়ে `serviceAccountKey.json` মাউন্ট করে
-   `GOOGLE_APPLICATION_CREDENTIALS=/etc/secrets/serviceAccountKey.json` env var দিন।
+4. **বাকি env (optional — default আছে)**
+   | Env var | Default |
+   |---|---|
+   | `SITE_URL` | Render নিজে `RENDER_EXTERNAL_URL` থেকে বুঝে নেয় |
+   | `RTDB_URL` | সঠিক ডেটাবেস URL |
+   | `AUTO_MATCH` | `true` |
+   | `ALLOWED_ORIGINS` | খালি (same-origin, তাই CORS লাগছে না) |
 
-3. **Build & Start**
-   - Build command: `npm install`
-   - Start command: `npm start`
-
-4. **Health check**
+5. **Health check**
+   ```bash
+   curl https://your-app.onrender.com/health
+   # → {"ok":true,"status":"PayLink Engine Active"}
    ```
-   curl https://paylink-api-3d4o.onrender.com/health
-   → {"ok":true,"status":"PayLink Node.js Engine Active (5-Min SMS Expiry Secured)"}
-   ```
 
-## Routes
+6. **RTDB rules publish** — `firebase-rules.json` → Firebase Console → Realtime Database → Rules → Paste → Publish
 
-| Method | Route | Auth | কাজ |
-|---|---|---|---|
-| GET | `/health` | – | health check |
-| ALL | `/v1/go`, `/go` | API key (`?key=`, `X-API-Key`, body) | পেমেন্ট তৈরি + `pay.html?p=` redirect |
-| GET | `/checkout/:id` | – | চেকআউট পেজের ডেটা (bkash_v1 template ব্যবহার করে) |
-| ALL | `/checkout/:id/live_check` | – | SMS ম্যাচিং এঞ্জিন (৫ মিনিট expiry) |
-| POST | `/v1/webhook_sms` | API key + deviceId | SMS reader app webhook |
-| GET | `/v1/history` | API key | মার্চেন্টের পেমেন্ট হিস্ট্রি |
-| ALL | `/v1/validate_token` | – | `{payment_id, token}` → HMAC verify |
-| ALL | `/v1/reset_device` | API key | device binding মুছে ফেলা |
+---
 
-> InfinityFree proxy `/api.php/...` আকারে forward করে — middleware সেটা `/...`-এ ক্লিন করে দেয়।
+## ✅ যা যা সুবিধা হলো (InfinityFree ছাড়া)
 
-## Local dev
+| আগের সমস্যা | এখন |
+|---|---|
+| Bot protection → Android app/webhook blocked | ❌ নেই |
+| `api.php` proxy, `.htaccess`, PATH_INFO | ❌ নেই |
+| 302 `Location` header ফেলে দেওয়া | ❌ নেই |
+| CORS | ❌ নেই (same-origin) |
+| InfinityFree suspend হওয়ার ঝুঁকি | ❌ নেই |
+| payment success proxy-এর উপর নির্ভর | ❌ নেই |
 
-```bash
-npm install
-# serviceAccountKey.json প্রজেক্ট ফোল্ডারে রাখুন (অথবা env var দিন)
-npm start          # http://localhost:3000
-```
+## ⚠️ একমাত্র ট্রেড-অফ: cold start
+Render **free** tier ১৫ মিনিট নিষ্ক্রিয় হলে সার্ভার ঘুমায় → পরের প্রথম request ৩০–৬০ সেকেন্ড।
+কাস্টমার পেমেন্ট পেজে আটকে যাবে, তাই **keep-alive ping বাধ্যতামূলক:**
+
+- [UptimeRobot](https://uptimerobot.com/) (free) → নতুন monitor → **HTTP(s)** → `https://your-app.onrender.com/health` → interval **5 minutes**
+- অথবা [cron-job.org](https://cron-job.org) → প্রতি ৫ মিনিটে ওই URL
+
+---
 
 ## 🔒 Security notes
-
 - `serviceAccountKey.json` / `.env` কখনো commit করবেন না (`.gitignore` check করুন)
-- Admin SDK **security rules bypass করে** — backend-এর ভুল কোড মানেই ডেটা লিক। তাই
-  `live_check`-এ শুধু নিজের মার্চেন্টের `/txns/{uid}` পড়া হচ্ছে
+- Admin SDK security rules bypass করে — তাই backend-এর কোড ভুল হলে ডেটা লিক হতে পারে
 - Rate limiting নেই — production-এ চাইলে `express-rate-limit` যোগ করুন
-- `PAY_TTL` (৫ মিনিট) frontend-এর `testPay` expiry-র সাথে মিল রাখুন
+
+## Routes
+| Method | Route | Auth |
+|---|---|---|
+| GET | `/health` | – |
+| ALL | `/v1/go`, `/go` | API key |
+| GET | `/checkout/:id` | – |
+| ALL | `/checkout/:id/live_check` | – |
+| POST | `/v1/webhook_sms` | API key + deviceId |
+| GET | `/v1/history` | API key |
+| ALL | `/v1/validate_token` | – |
+| ALL | `/v1/reset_device` | API key |
+
+> পুরনো `/api.php/...` বা `/api/...` লিংকও এখনো কাজ করে (middleware strip করে)।
