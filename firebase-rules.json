@@ -1,0 +1,77 @@
+{
+  "rules": {
+    "paylink": {
+      "users": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          "id": { ".validate": "newData.val() === auth.uid" },
+          "email": { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "name": { ".validate": "newData.isString() && newData.val().length <= 120" },
+          "bkashNumber": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "merchantLogo": { ".validate": "newData.isString() && newData.val().length <= 500" },
+          "successUrl": { ".validate": "newData.isString() && newData.val().length <= 500" },
+          "allowedDomain": { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "webhookUrl": { ".validate": "newData.isString() && newData.val().length <= 500" },
+          "template": { ".validate": "newData.isString() && newData.val().length <= 50" },
+          "skipTrx": { ".validate": "newData.isBoolean()" },
+          "deviceId": { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "pkKey": { ".validate": "newData.isString() && newData.val().matches(/^pk_(live|test)_[A-Za-z0-9]{16,64}$/)" },
+          "$other": { ".validate": false }
+        }
+      },
+
+      "apikeys": {
+        "$pk": {
+          ".read": false,
+          ".write": "auth != null && !data.exists() && newData.child('userId').val() === auth.uid",
+          "userId": { ".validate": "newData.val() === auth.uid" },
+          "$other": { ".validate": false }
+        }
+      },
+
+      "payments": {
+        ".read": "auth != null && query.orderBy == 'userId' && query.equalTo == auth.uid",
+        ".indexOn": "userId",
+        "$pid": {
+          ".read": true,
+
+          ".write": "auth != null && (!data.exists() ? (newData.child('userId').val() === auth.uid && newData.child('status').val() == 'pending') : (data.child('userId').val() === auth.uid && newData.child('userId').val() === auth.uid && newData.child('status').val() != 'paid'))",
+
+          "userId": { ".validate": "newData.val() === auth.uid" },
+          "status": {
+            ".validate": "newData.isString() && newData.val().length <= 20",
+            ".write": "(!data.exists() || data.val() == 'pending') && newData.val() == 'canceled'"
+          },
+          "amount": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000 && (!data.exists() || newData.val() === data.val())" },
+          "expiresAt": {
+            ".validate": "newData.isNumber()",
+            ".write": "newData.isNumber() && newData.val() >= now && newData.val() <= now + 600000"
+          },
+          "orderId": { ".validate": "newData.isString() && newData.val().length <= 100" },
+          "merchant_name": { ".validate": "newData.isString() && newData.val().length <= 120" },
+          "merchantLogo": { ".validate": "newData.isString() && newData.val().length <= 500" },
+          "bkashNumber": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "successUrl": { ".validate": "newData.isString() && newData.val().length <= 500" },
+          "skipTrx": { ".validate": "newData.isBoolean()" },
+          "template": { ".validate": "newData.isString() && newData.val().length <= 50" },
+          "$other": { ".validate": true }
+        }
+      },
+
+      "templates": {
+        ".read": true,
+        "$tpl": {
+          ".write": "auth != null && auth.uid === 'YOUR_ADMIN_UID_HERE'"
+        }
+      },
+
+      "txns": {
+        ".read": false,
+        ".write": false
+      },
+
+      "$other": { ".validate": false }
+    }
+  }
+}
