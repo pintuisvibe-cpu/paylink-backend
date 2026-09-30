@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secure Checkout</title>
+  <style>
+    body { margin:0; background:#121216; color:#fff; font-family:sans-serif; display:flex; justify-content:center; align-items:center; height:100vh; }
+    .loader { border:3px solid #2d3748; border-top:3px solid #00b69b; border-radius:50%; width:36px; height:36px; animation:spin 0.8s linear infinite; margin:auto; }
+    @keyframes spin { 0%{transform:rotate(0deg);} 100%{transform:rotate(360deg);} }
+  </style>
+</head>
+<body>
+  <div style="text-align:center;">
+    <div class="loader"></div>
+    <p style="margin-top:14px;font-size:13px;color:#a0aec0;">Loading Secure Gateway...</p>
+  </div>
+
+<script>
+(async function() {
+  const RTDB = "https://fifa-score-e40b2-default-rtdb.firebaseio.com/paylink";
+  const params = new URLSearchParams(window.location.search);
+  const pid = params.get('p') || params.get('payment_id');
+
+  if (!pid) return document.body.innerHTML = "<h3 style='color:red;text-align:center'>Invalid Request!</h3>";
+
+  try {
+    // ১. পেমেন্ট ডাটা আনা
+    const payRes = await fetch(`${RTDB}/payments/${pid}.json`);
+    const payData = await payRes.json();
+    if (!payData) throw new Error("Payment not found");
+
+    // টেমপ্লেট পেমেন্ট রেকর্ড থেকেই নেওয়া হয় — মার্চেন্ট প্রোফাইল পড়ার দরকার নেই (pkKey/email লিক হতো)
+    const selectedTpl = payData.template || "classic";
+
+    // ৩. ফায়ারবেস থেকে সরাসরি টেমপ্লেটের HTML কোড নামানো
+    const tplRes = await fetch(`${RTDB}/templates/${selectedTpl}.json`);
+    const htmlContent = await tplRes.json();
+
+    if (!htmlContent) throw new Error("Template not found in Firebase");
+
+    // ৩.৫ InfinityFree proxy মাঝে মাঝে fail করে (bot protection / cold PHP) —
+    //      তাই টেমপ্লেটের সব api.php/... call সরাসরি Render-এ যাবে,
+    //      ব্যর্থ হলে proxy-তে fallback। (RTDB-র টেমপ্লেট বদলাতে হয় না)
+    const apiPatch = `<script>(function(){
+      var DIRECT = location.origin;
+      var _fetch = window.fetch;
+      window.fetch = function(input, init){
+        var u = (typeof input === "string") ? input : (input && input.url) || "";
+        if (u.indexOf("api.php") !== -1) {
+          var direct = DIRECT + u.replace(/^.*api\.php/, "");
+          return _fetch(direct, init).catch(function(){ return _fetch(input, init); });
+        }
+        return _fetch(input, init);
+      };
+    })();<\/script>`;
+
+    // ৪. ব্রাউজারে ডায়নামিক টেমপ্লেট রেন্ডার করা
+    document.open();
+    document.write(apiPatch + htmlContent);
+    document.close();
+
+  } catch(err) {
+    document.body.innerHTML = "<p style='color:red;text-align:center'>Gateway Error: " + err.message + "</p>";
+  }
+})();
+</script>
+</body>
+</html>
